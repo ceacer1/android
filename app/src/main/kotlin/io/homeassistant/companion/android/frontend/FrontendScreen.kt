@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -968,7 +967,10 @@ private fun BoxScope.PictureInPictureButton(
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(HADimens.SPACE4)
-                .background(LocalHAColorScheme.current.colorSurfaceDefault, CircleShape),
+                .background(
+                    color = LocalHAColorScheme.current.colorSurfaceDefault,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                ),
         )
     }
 }

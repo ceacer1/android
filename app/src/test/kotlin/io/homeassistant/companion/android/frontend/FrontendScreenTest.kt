@@ -1033,10 +1033,15 @@ class FrontendScreenTest {
             )
 
             onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).performClick()
-            runOnIdle { assertTrue(activity.isInPictureInPictureMode) }
-            runOnIdle { activity.onPictureInPictureModeChanged(true, activity.resources.configuration) }
+            runOnIdle {
+                assertTrue(activity.isInPictureInPictureMode)
+                activity.onPictureInPictureModeChanged(true, activity.resources.configuration)
+            }
             onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).assertDoesNotExist()
-            runOnIdle { activity.onPictureInPictureModeChanged(false, activity.resources.configuration) }
+
+            runOnIdle {
+                activity.onPictureInPictureModeChanged(false, activity.resources.configuration)
+            }
             onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).assertIsDisplayed()
         }
     }
