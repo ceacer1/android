@@ -2,6 +2,7 @@ package io.homeassistant.companion.android.frontend
 
 import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
@@ -754,6 +755,7 @@ class FrontendScreenTest {
 
     private fun AndroidComposeTestRule<ActivityScenarioRule<HiltComponentActivity>, HiltComponentActivity>.setFrontendScreen(
         viewState: FrontendViewState,
+        customView: View? = null,
         errorStateProvider: FrontendConnectionErrorStateProvider = FrontendConnectionErrorStateProvider.noOp,
         pendingPermissionRequest: PermissionRequest? = null,
         onBlockInsecureRetry: () -> Unit = {},
@@ -776,6 +778,7 @@ class FrontendScreenTest {
                     viewState = viewState,
                     getWebViewClient = { WebViewClient() },
                     webChromeClient = WebChromeClient(),
+                    customView = customView,
                     frontendJsCallback = FrontendJsBridge.noOp,
                     errorStateProvider = errorStateProvider,
                     pendingPermissionRequest = pendingPermissionRequest,
@@ -1017,6 +1020,54 @@ class FrontendScreenTest {
                 ),
             )
             onNodeWithTag(CUSTOM_VIEW_OVERLAY_TAG).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `Given fullscreen web video when picture in picture is selected then activity enters picture in picture`() {
+        composeTestRule.apply {
+            shadowOf(activity.packageManager).setSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE, true)
+            setFrontendScreen(
+                viewState = FrontendViewState.Content(serverId = 1, url = "https://example.com"),
+                customView = View(activity),
+            )
+
+            onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).performClick()
+            runOnIdle {
+                assertTrue(activity.isInPictureInPictureMode)
+                activity.onPictureInPictureModeChanged(true, activity.resources.configuration)
+            }
+            onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).assertDoesNotExist()
+
+            runOnIdle {
+                activity.onPictureInPictureModeChanged(false, activity.resources.configuration)
+            }
+            onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `Given picture in picture is unavailable when fullscreen video is shown then button is hidden`() {
+        composeTestRule.apply {
+            shadowOf(activity.packageManager).setSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE, false)
+            setFrontendScreen(
+                viewState = FrontendViewState.Content(serverId = 1, url = "https://example.com"),
+                customView = View(activity),
+            )
+
+            onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `Given no fullscreen video when picture in picture is supported then button is hidden`() {
+        composeTestRule.apply {
+            shadowOf(activity.packageManager).setSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE, true)
+            setFrontendScreen(
+                viewState = FrontendViewState.Content(serverId = 1, url = "https://example.com"),
+            )
+
+            onNodeWithContentDescription(stringResource(commonR.string.picture_in_picture)).assertDoesNotExist()
         }
     }
 
