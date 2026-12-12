@@ -18,7 +18,7 @@ jobs:
       - uses: ./.github/actions/setup-build-env
         with:
           cache-disabled: "true"
-          cache-encryption-key: "unused"
+          cache-encryption-key: "unused-placeholder-key"
           mock-google-services: "true"
 
       - name: Build debug APKs
