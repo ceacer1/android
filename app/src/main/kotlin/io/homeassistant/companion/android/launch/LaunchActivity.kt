@@ -199,6 +199,10 @@ class LaunchActivity : AppCompatActivity() {
             viewModel.isAppLockEnabled.collect(::setRecentsScreenshotProtection)
         }
 
+        lifecycleScope.launch {
+            viewModel.pipReadiness.collect(::updatePipParams)
+        }
+
         setContent {
             HATheme {
                 val navController = rememberNavController()
@@ -267,6 +271,21 @@ class LaunchActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         if (!isFinishing) SensorReceiver.updateAllSensors(this)
+    }
+
+    /**
+     * Keeps the system PiP params in sync with [readiness] so that on Android 12+ the system enters PiP
+     * on its own (e.g. gesture navigation) only while PiP-eligible content is showing.
+     */
+    private fun updatePipParams(readiness: PipReadiness?) {
+        if (!SdkVersion.isAtLeast(Build.VERSION_CODES.S)) return
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val builder = PictureInPictureParams.Builder().setAutoEnterEnabled(readiness != null)
+        readiness?.let {
+            builder.setAspectRatio(it.aspectRatio)
+            it.sourceRect?.let(builder::setSourceRectHint)
+        }
+        setPictureInPictureParams(builder.build())
     }
 
     override fun onUserLeaveHint() {
