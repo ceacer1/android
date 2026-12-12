@@ -1,12 +1,16 @@
 package io.homeassistant.companion.android.frontend
 
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.VisibleForTesting
@@ -38,14 +42,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +63,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.util.Consumer
 import androidx.core.util.TypedValueCompat.pxToDp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -67,7 +76,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.zxing.BarcodeFormat
+import io.github.timoptr.mdiicons.Mdi
+import io.github.timoptr.mdiicons.generated.PictureInPictureBottomRight
+import io.github.timoptr.mdiicons.rememberImageVector
 import io.homeassistant.companion.android.common.R as commonR
+import io.homeassistant.companion.android.common.compose.composable.HAIconButton
 import io.homeassistant.companion.android.common.compose.theme.HADimens
 import io.homeassistant.companion.android.common.compose.theme.HAThemeForPreview
 import io.homeassistant.companion.android.common.compose.theme.LocalHAColorScheme
@@ -107,6 +120,7 @@ import io.homeassistant.companion.android.util.compose.webview.HAWebView
 import io.homeassistant.companion.android.util.sensitive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /** Duration of the loading overlay fade-out once the frontend is ready. */
@@ -326,6 +340,7 @@ internal fun FrontendScreenContent(
             customView = customView,
             onExoPlayerFullscreenChanged = onExoPlayerFullscreenChanged,
             onPipReadinessChanged = onPipReadinessChanged,
+            onShowSnackbar = onShowSnackbar,
         )
 
         ImprovOverlay(
@@ -892,6 +907,7 @@ private fun BoxScope.PipEligibleOverlays(
     customView: View?,
     onExoPlayerFullscreenChanged: (Boolean) -> Unit,
     onPipReadinessChanged: (PipReadiness?) -> Unit,
+    onShowSnackbar: suspend (String, String?) -> Boolean,
 ) {
     val exoState = contentState?.exoPlayerState
     val readiness = remember(customView, exoState?.isFullScreen, exoState?.videoAspectRatio) {
@@ -908,6 +924,51 @@ private fun BoxScope.PipEligibleOverlays(
         onFullscreenChanged = onExoPlayerFullscreenChanged,
     )
     CustomViewOverlay(customView = customView)
+    if (readiness != null) {
+        PictureInPictureButton(readiness, onShowSnackbar)
+    }
+}
+
+@Composable
+private fun BoxScope.PictureInPictureButton(
+    readiness: PipReadiness,
+    onShowSnackbar: suspend (String, String?) -> Boolean,
+) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+        !activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    ) return
+
+    var inPictureInPicture by remember(activity) { mutableStateOf(activity.isInPictureInPictureMode) }
+    DisposableEffect(activity) {
+        val listener = Consumer<PictureInPictureModeChangedInfo> {
+            inPictureInPicture = it.isInPictureInPictureMode
+        }
+        activity.addOnPictureInPictureModeChangedListener(listener)
+        onDispose { activity.removeOnPictureInPictureModeChangedListener(listener) }
+    }
+
+    if (!inPictureInPicture) {
+        val scope = rememberCoroutineScope()
+        val errorMessage = stringResource(commonR.string.picture_in_picture_unavailable)
+        HAIconButton(
+            icon = Mdi.PictureInPictureBottomRight.rememberImageVector(),
+            contentDescription = stringResource(commonR.string.picture_in_picture),
+            onClick = {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(readiness.aspectRatio)
+                    .apply { readiness.sourceRect?.let(::setSourceRectHint) }
+                    .build()
+                if (!activity.enterPictureInPictureMode(params)) {
+                    scope.launch { onShowSnackbar(errorMessage, null) }
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(HADimens.SPACE4),
+        )
+    }
 }
 
 /**
