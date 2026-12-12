@@ -1,7 +1,10 @@
 name: Build APK
 
-on:
+on: # yamllint disable-line rule:truthy
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
   contents: read
@@ -15,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build-env
+      - uses: $/.github/actions/setup-build-env
         with:
           cache-disabled: "true"
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
