@@ -966,7 +966,11 @@ private fun BoxScope.PictureInPictureButton(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(HADimens.SPACE4),
+                .padding(HADimens.SPACE4)
+                .background(
+                    color = LocalHAColorScheme.current.colorSurfaceDefault,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                ),
         )
     }
 }
